@@ -39,11 +39,13 @@
   <PropertyGroup Label="UserMacros" />
   <PropertyGroup Condition="'$(Configuration)|$(Platform)'=='Debug|Win32'">
     <LinkIncremental>true</LinkIncremental>
-    <IncludePath>C:\Program Files (x86)\Microsoft DirectX SDK\Include;$(IncludePath)</IncludePath>
-    <LibraryPath>C:\Program Files (x86)\Microsoft DirectX SDK\Lib\x86;$(LibraryPath)</LibraryPath>
+    <IncludePath>$(DXSDK_DIR)Include;$(IncludePath)</IncludePath>
+    <LibraryPath>$(DXSDK_DIR)Lib\x86;$(LibraryPath)</LibraryPath>
   </PropertyGroup>
   <PropertyGroup Condition="'$(Configuration)|$(Platform)'=='Release|Win32'">
     <LinkIncremental>false</LinkIncremental>
+    <IncludePath>$(DXSDK_DIR)Include;$(IncludePath)</IncludePath>
+    <LibraryPath>$(DXSDK_DIR)Lib\x86;$(LibraryPath)</LibraryPath>
   </PropertyGroup>
   <ItemDefinitionGroup Condition="'$(Configuration)|$(Platform)'=='Debug|Win32'">
     <ClCompile>
@@ -55,6 +57,8 @@
     <Link>
       <SubSystem>Windows</SubSystem>
       <GenerateDebugInformation>true</GenerateDebugInformation>
+      <AdditionalLibraryDirectories>
+      </AdditionalLibraryDirectories>
     </Link>
     <PostBuildEvent>
       <Command>install.bat  "$(TargetPath)" "$(LocalDebuggerCommand)"</Command>
@@ -83,6 +87,7 @@
     <ClInclude Include="DeviceStatus.h" />
     <ClInclude Include="dll.h" />
     <ClInclude Include="JoyConfig.h" />
+    <ClInclude Include="logging.h" />
     <ClInclude Include="stdafx.h" />
     <ClInclude Include="StringDefs.h" />
     <ClInclude Include="targetver.h" />
@@ -91,6 +96,7 @@
     <ClInclude Include="XDinput2.h" />
     <ClInclude Include="XDinput7.h" />
     <ClInclude Include="XDInputDevice.h" />
+    <ClInclude Include="XDinputDevice7.h" />
     <ClInclude Include="XDinputDeviceLegacy.h" />
     <ClInclude Include="XDinputConstantForceEffect.h" />
     <ClInclude Include="XDinputEffect.h" />
@@ -106,6 +112,7 @@
       </PrecompiledHeader>
     </ClCompile>
     <ClCompile Include="JoyConfig.cpp" />
+    <ClCompile Include="logging.cpp" />
     <ClCompile Include="stdafx.cpp">
       <PrecompiledHeader Condition="'$(Configuration)|$(Platform)'=='Debug|Win32'">Create</PrecompiledHeader>
       <PrecompiledHeader Condition="'$(Configuration)|$(Platform)'=='Release|Win32'">Create</PrecompiledHeader>
@@ -115,6 +122,7 @@
     <ClCompile Include="XDinput2.cpp" />
     <ClCompile Include="XDinput7.cpp" />
     <ClCompile Include="XDInputDevice.cpp" />
+    <ClCompile Include="XDinputDevice7.cpp" />
     <ClCompile Include="XDinputDeviceLegacy.cpp" />
     <ClCompile Include="XDinputConstantForceEffect.cpp" />
     <ClCompile Include="XDinputEffect.cpp" />
@@ -124,7 +132,6 @@
     <Reference Include="System.Data" />
     <Reference Include="System.Drawing" />
     <Reference Include="System.Windows.Forms" />
-    <Reference Include="System.Xml" />
   </ItemGroup>
   <ItemGroup>
     <ResourceCompile Include="VersionInfo.rc" />

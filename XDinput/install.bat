@@ -1,23 +1,26 @@
 @echo off
-:: %1 Source file
-:: %2 Target exe
+setlocal
+rem %1 Source file
+set srcfile="%~1"
 
-:: Check if SDL is used
+rem %2 Target exe
+set tgtfile="%~2"
+
+rem Check if SDL is used
 if not exist "%~dp2\sdl.dll" goto DoCheck
-call :DoCheck %1 %~dp2\SDL.dll
+call :DoCheck %srcfile% %~dp2\SDL.dll
 goto :Fin
 
 :DoCheck
-setlocal
 
-:: Check if target EXE uses DirectInput8
+rem Check if target EXE uses DirectInput8
 set dllname=dinput8.dll
-find /I "%dllname%" %2>NUL
+find /I "%dllname%" %tgtfile%>NUL
 if "%ERRORLEVEL%" == "0" goto DoCopy
 
-:: Check if target EXE uses DirectInput7 or older
+rem Check if target EXE uses DirectInput7 or older
 set dllname=dinput.dll
-find /I "%dllname%" %2>NUL
+find /I "%dllname%" %tgtfile%>NUL
 if "%ERRORLEVEL%" == "0" goto DoCopy
 
 :NoSupported
@@ -25,8 +28,8 @@ echo Target EXE does not support dinput or dinput8
 goto Fin
 
 :DoCopy
-echo Copying "%dllname%" for target "%2"
-copy %1 "%~dp2%dllname%"
+echo Copying "%dllname%" for target %tgtfile%
+copy %srcfile% "%~dp2%dllname%"
 
 :Fin
 endlocal

@@ -1,6 +1,6 @@
 // ANSI Text strings
 #define XDINPUT_INSTANCENAMEA  "XDINPUT #%d"
-#define XDINPUT_PRODUCTNAMEA   "XDINPUT Wrapper"
+#define XDINPUT_PRODUCTNAMEA   "XDINPUT Wrapper (%d)"
 #define XDINPUT_EFFECTNAMEA    "Constant Force"
 
 // Device object names

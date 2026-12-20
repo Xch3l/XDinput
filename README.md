@@ -20,3 +20,5 @@ Not too many worth mentioning, but:
 Download everything and open the Solution File (XDinput.sln) in Visual C++ Express 2010. Should be readable by more recent VS packages after a conversion but I haven't tested that. Command names will be those of VCE2010.
 
 Make sure you set the target program and working directory in Project > Properties (Alt+F7) > Debugging, browse for the game's EXE you want to test and hit Run. VCE should first run the `install.bat` file that helps determine which version of DirectInput the game/program uses and copy the output DLL (XDinput.dll) to the target's directory with the right name (dinput.dll or dinput8.dll).
+
+**No Artificial Intelligence (AI) of any kind was used in the creation of this software**

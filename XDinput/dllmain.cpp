@@ -1,13 +1,8 @@
-///////////////////////////////////////////////////////////////////////
-
 #include "stdafx.h"
-#include <dinput.h>
 
 #include "dll.h"
 #include "XDinput.h"
 #include "XDinput7.h"
-#include "XDinput2.h"
-#include "XDinput1.h"
 #include "DeviceStatus.h"
 
 ///////////////////////////////////////////////////////////////////////
@@ -28,47 +23,87 @@ DWORD DinputVersion = 0;
 
 #ifdef _DEBUG
 #include <crtdbg.h>
-#include <io.h>
 #include <fcntl.h>
+#include <io.h>
 
 void OpenConsole() {
-  _CrtSetDbgFlag(_CRTDBG_ALLOC_MEM_DF | _CRTDBG_LEAK_CHECK_DF);
+	_CrtSetDbgFlag(_CRTDBG_ALLOC_MEM_DF | _CRTDBG_LEAK_CHECK_DF);
 
-  AllocConsole();
-  SetConsoleTitleW(L"XDinput Console");
-  Sleep(40);
+	AllocConsole();
+	SetConsoleTitleW(L"XDinput Console");
+	Sleep(500);
 
-  LONG s = (LONG) GetStdHandle(STD_OUTPUT_HANDLE);
-  INT h = _open_osfhandle(s, _O_TEXT);
-  FILE* f = _fdopen(h, "w");
-  *stdout = *f;
-  setvbuf(stdout, NULL, _IONBF, 0);
+	LONG s = (LONG) GetStdHandle(STD_OUTPUT_HANDLE);
+	INT h = _open_osfhandle(s, _O_TEXT);
+	FILE* f = _fdopen(h, "w");
+	*stdout = *f;
+	setvbuf(stdout, NULL, _IONBF, 0);
 
-  s = (LONG) GetStdHandle(STD_INPUT_HANDLE);
-  h = _open_osfhandle(s, _O_TEXT);
-  f = _fdopen(h, "r");
-  *stdin = *f;
-  setvbuf(stdin, NULL, _IONBF, 0);
+	s = (LONG) GetStdHandle(STD_INPUT_HANDLE);
+	h = _open_osfhandle(s, _O_TEXT);
+	f = _fdopen(h, "r");
+	*stdin = *f;
+	setvbuf(stdin, NULL, _IONBF, 0);
 
-  s = (LONG) GetStdHandle(STD_ERROR_HANDLE);
-  h = _open_osfhandle(s, _O_TEXT);
-  f = _fdopen(h, "w");
-  *stderr = *f;
-  setvbuf(stderr, NULL, _IONBF, 0);
+	s = (LONG) GetStdHandle(STD_ERROR_HANDLE);
+	h = _open_osfhandle(s, _O_TEXT);
+	f = _fdopen(h, "w");
+	*stderr = *f;
+	setvbuf(stderr, NULL, _IONBF, 0);
 
-  // Move console window below Status window
-  HWND hCon = FindWindow(NULL, L"XDinput Console");
+	// Move console window beside Status window
+	HWND hCon = FindWindow(NULL, L"XDinput Console");
+	RECT rCon;
+	int iConWidth, iConHeight;
 
-  RECT rd, rc;
-  GetWindowRect(hCon, &rc);
-  GetWindowRect(hDevStat->hWnd, &rd);
-  MoveWindow(hCon, rd.right + 5, rd.top, rc.right - rc.left, rc.bottom - rc.top, TRUE);
+	GetWindowRect(hCon, &rCon); // get console rect
+	iConWidth = rCon.right - rCon.left;
+	iConHeight = rCon.bottom - rCon.top;
+
+	if(hDevStat) {
+		RECT rd;
+		GetWindowRect(hDevStat->hWindowHandle, &rd); // get status window rect
+		MoveWindow(hCon, rd.right + 5, rd.top, iConWidth, iConHeight, TRUE);
+	} else {
+		MONITORINFO mi;
+		POINT p;
+
+		// Relocate to screen cursor is in
+		GetCursorPos(&p);
+		mi.cbSize = sizeof(MONITORINFO);
+		HMONITOR hMon = MonitorFromPoint(p, MONITOR_DEFAULTTONEAREST);
+		GetMonitorInfo(hMon, &mi);
+
+		rCon.left = mi.rcWork.left + 10;
+		rCon.top = mi.rcWork.top + 10;
+		AdjustWindowRect(&rCon, GetWindowLong(hCon, GWL_STYLE), FALSE);
+
+		MoveWindow(hCon, rCon.left, rCon.top, iConWidth, iConHeight, TRUE);
+	}
 }
 #else
 #define OpenConsole()  { /* DUMMY */ }
-#define puts(x)        { /* DUMMY */ }
-#define printf(x, ...) { /* DUMMY */ }
+//#define puts(x)        { /* DUMMY */ }
+//#define printf(x, ...) { /* DUMMY */ }
 #endif
+
+int LoadSystemDll(const WCHAR* dllName) {
+	if(hDinputDll) return S_OK; // return OK since we already have it
+
+	WCHAR dllPath[MAX_PATH];
+	ZeroMemory(dllPath, MAX_PATH);
+
+	// Find system directory
+	GetSystemDirectoryW(dllPath, MAX_PATH);
+	wcscat_s(dllPath, L"\\");
+	wcscat_s(dllPath, dllName);
+
+	logLine("Loading %s", dllPath);
+	if(!(hDinputDll = LoadLibraryW(dllPath)))
+		return E_FAIL;
+
+	return S_OK;
+}
 
 ///////////////////////////////////////////////////////////////////////
 
@@ -81,198 +116,183 @@ HRESULT WINAPI DirectInputCreateEx(HINSTANCE, DWORD, REFIID, LPVOID*, LPUNKNOWN)
 
 HRESULT WINAPI DirectInput8Create(HINSTANCE hInst, DWORD dwVersion, REFIID riidGUID, LPVOID* ppvOut, LPUNKNOWN punkOuter) {
 #pragma C_EXPORT
-  BOOL isAnsi = (riidGUID == IID_IDirectInput8A);
-  DinputVersion = dwVersion;
-  HRESULT hr = 0;
+	BOOL isAnsi = (riidGUID == IID_IDirectInput8A);
+	DinputVersion = dwVersion;
+	HRESULT hr = 0;
 
-  if(dwVersion < 0x0800)
-    return DIERR_OLDDIRECTINPUTVERSION;
+	logLine("Creating DirectInput8%c instance, version %d.%02d", isAnsi ? 'A' : 'W', (dwVersion & 0xFF00) >> 8, dwVersion & 255);
 
-#ifdef _DEBUG
-  printf("Creating DirectInput8%c instance\n", isAnsi ? 'A' : 'W');
-  printf("  Version: %d.%02d\n", (dwVersion & 0xFF00) >> 8, dwVersion & 255);
-#endif
+	// Check GUIDs
+	if(riidGUID != IID_IDirectInput8A && riidGUID != IID_IDirectInput8W) {
+		WCHAR strguid[40];
+		printGUID(strguid, 40, riidGUID);
+		logLine("[ERR] Application provided invalid GUID: %s", strguid);
+		return DIERR_INVALIDPARAM;
+	}
 
-  if(!(hDinputDll = LoadLibrary(TEXT("C:\\WINDOWS\\system32\\dinput8.dll"))))
-    return E_FAIL;
+	// Check requested version
+	if(dwVersion < 0x0800) {
+		logLine("[ERR] Application requested old version: %d.%02d", (dwVersion & 0xFF00) >> 8, dwVersion & 255);
+		return DIERR_OLDDIRECTINPUTVERSION;
+	}
 
-  if(!(directInputCreateEx = (dinputDirectInputCreateEx) GetProcAddress(hDinputDll, "DirectInput8Create")))
-    return E_FAIL;
+	// Load system DLL
+	if(LoadSystemDll(L"DINPUT8.DLL"))
+		return E_FAIL;
 
-  // Create a base interface to work on when not referring to our wrapper
-  if(FAILED(hr = directInputCreateEx(hInst, dwVersion, riidGUID, &lpdi, punkOuter)))
-    return hr;
+	if(!directInputCreateEx && !(directInputCreateEx = (dinputDirectInputCreateEx) GetProcAddress(hDinputDll, "DirectInput8Create")))
+		return E_FAIL;
 
-  xdinput = *ppvOut = new XDinput(isAnsi, lpdi);
-  return DI_OK;
+	// Create a base interface to work on when not referring to our wrapper
+	if(!lpdi && FAILED(hr = directInputCreateEx(hInst, dwVersion, riidGUID, &lpdi, punkOuter)))
+		return hr;
+
+	xdinput = (*ppvOut = new XDinput(isAnsi, lpdi));
+	return DI_OK;
 }
 
 HRESULT WINAPI DirectInputCreateA(HINSTANCE hInst, DWORD dwVersion, LPVOID* ppvOut, LPUNKNOWN pUnkOuter) {
 #pragma C_EXPORT
-  DinputVersion = dwVersion;
-  HRESULT hr = 0;
+	DinputVersion = dwVersion;
+	HRESULT hr = 0;
 
-#ifdef _DEBUG
-  puts("Creating DirectInputA instance");
-  printf("  Version: %d.%02d\n", (dwVersion & 0xFF00) >> 8, dwVersion & 255);
-#endif
+	logLine("Creating DirectInputA instance, version %d.%02d", (dwVersion & 0xFF00) >> 8, dwVersion & 255);
 
-  if(!(hDinputDll = LoadLibrary(TEXT("C:\\WINDOWS\\system32\\dinput.dll"))))
-    return E_FAIL;
+	if(dwVersion > 0x0700) {
+		logLine("[ERR] Application requested newer version from the wrong method: DirectInputCreateA %d.%02d", (dwVersion & 0xFF00) >> 8, dwVersion & 255);
+		return DIERR_INVALIDPARAM;
+	}
 
-  if(!(directInputCreate = (dinputDirectInputCreate) GetProcAddress(hDinputDll, "DirectInputCreateA")))
-    return E_FAIL;
+	// Load system DLL
+	if(LoadSystemDll(L"DINPUT.DLL"))
+		return E_FAIL;
 
-  // Create a base interface to work on when not referring to our wrapper
-  if(FAILED(hr = directInputCreate(hInst, dwVersion, &lpdi, pUnkOuter)))
-    return hr;
+	if(!directInputCreate && !(directInputCreate = (dinputDirectInputCreate) GetProcAddress(hDinputDll, "DirectInputCreateA")))
+		return E_FAIL;
 
-  if(dwVersion < 0x0200) { // DirectInput
-    xdinput = *ppvOut = new XDinput1(TRUE, lpdi);
-    return DI_OK;
-  } else
-  if(dwVersion < 0x0700) { // DirectInput2
-    xdinput = *ppvOut = new XDinput2(TRUE, lpdi);
-    return DI_OK;
-  } else
-  if(dwVersion == 0x0700) { // DirectInput7
-    xdinput = *ppvOut = new XDinput7(TRUE, lpdi);
-    return DI_OK;
-  }
+	// Create a base interface to work on when not referring to our wrapper
+	if(!lpdi && FAILED(hr = directInputCreate(hInst, dwVersion, &lpdi, pUnkOuter)))
+		return hr;
 
-  return DIERR_INVALIDPARAM;
+	xdinput = (*ppvOut = new XDinput7(TRUE, lpdi));
+	return DI_OK;
 }
 
 HRESULT WINAPI DirectInputCreateW(HINSTANCE hInst, DWORD dwVersion, LPVOID* ppvOut, LPUNKNOWN pUnkOuter) {
 #pragma C_EXPORT
-  DinputVersion = dwVersion;
-  HRESULT hr = 0;
+	DinputVersion = dwVersion;
+	HRESULT hr = 0;
 
-#ifdef _DEBUG
-  puts("Creating DirectInputW instance");
-  printf("  Version: %d.%02d\n", (dwVersion & 0xFF00) >> 8, dwVersion & 255);
-#endif
+	logLine("Creating DirectInputW instance, version: %d.%02d", (dwVersion & 0xFF00) >> 8, dwVersion & 255);
 
-  if(!(hDinputDll = LoadLibrary(TEXT("C:\\WINDOWS\\system32\\dinput.dll"))))
-    return E_FAIL;
+	if(dwVersion > 0x0700) {
+		logLine("[ERR] Application requested newer version from the wrong method: DirectInputCreateW %d.%02d", (dwVersion & 0xFF00) >> 8, dwVersion & 255);
+		return DIERR_INVALIDPARAM;
+	}
 
-  if(!(directInputCreate = (dinputDirectInputCreate) GetProcAddress(hDinputDll, "DirectInputCreateW")))
-    return E_FAIL;
+	// Load system DLL
+	if(LoadSystemDll(L"DINPUT.DLL"))
+		return E_FAIL;
 
-  // Create a base interface to work on when not referring to our wrapper
-  if(FAILED(hr = directInputCreate(hInst, dwVersion, &lpdi, pUnkOuter)))
-    return hr;
+	if(!directInputCreate && !(directInputCreate = (dinputDirectInputCreate) GetProcAddress(hDinputDll, "DirectInputCreateW")))
+		return E_FAIL;
 
-  if(dwVersion < 0x0200) { // DirectInput
-    xdinput = *ppvOut = new XDinput1(FALSE, lpdi);
-    return DI_OK;
-  } else
-  if(dwVersion < 0x0700) { // DirectInput2
-    xdinput = *ppvOut = new XDinput2(FALSE, lpdi);
-    return DI_OK;
-  } else
-  if(dwVersion == 0x0700) { // DirectInput7
-    xdinput = *ppvOut = new XDinput7(FALSE, lpdi);
-    return DI_OK;
-  }
+	// Create a base interface to work on when not referring to our wrapper
+	if(!lpdi && FAILED(hr = directInputCreate(hInst, dwVersion, &lpdi, pUnkOuter)))
+		return hr;
 
-  return DIERR_INVALIDPARAM;
+	xdinput = (*ppvOut, new XDinput7(FALSE, lpdi));
+	return DI_OK;
 }
 
 HRESULT WINAPI DirectInputCreateEx(HINSTANCE hInst, DWORD dwVersion, REFIID riidGUID, LPVOID* ppvOut, LPUNKNOWN pUnkOuter) {
 #pragma C_EXPORT
-  BOOL isAnsi = (riidGUID == IID_IDirectInput7A || riidGUID == IID_IDirectInput2A || riidGUID == IID_IDirectInputA);
-  DinputVersion = dwVersion;
-  HRESULT hr;
+	BOOL isAnsi = (riidGUID == IID_IDirectInput7A || riidGUID == IID_IDirectInput2A || riidGUID == IID_IDirectInputA);
+	DinputVersion = dwVersion;
+	HRESULT hr;
 
-#ifdef _DEBUG
-  printf("Creating DirectInput%c instance", isAnsi ? 'A' : 'W');
-  printf("  Version: %d.%02d\n", (dwVersion & 0xFF00) >> 8, dwVersion & 255);
-  printf("  GUID: {%08X-%04X-%04X-", riidGUID.Data1, riidGUID.Data2, riidGUID.Data3);
+	logLine("Creating DirectInput%c instance, version %d.%02d", isAnsi ? 'A' : 'W', (dwVersion & 0xFF00) >> 8, dwVersion & 255);
 
-  for(int i = 0; i < 8; i++) {
-    printf("%02X", riidGUID.Data4[i]);
-    if(i == 1) printf("-");
-  }
+	if(dwVersion > 0x0700) {
+		logLine("[ERR] Application requested newer version from the wrong method: DirectInputCreateW %d.%02d", (dwVersion & 0xFF00) >> 8, dwVersion & 255);
+		return DIERR_INVALIDPARAM;
+	}
 
-  printf("}");
-  
-  if(riidGUID == IID_IDirectInputA) puts(" IID_IDirectInputA"); else
-  if(riidGUID == IID_IDirectInputW) puts(" IID_IDirectInputW"); else
-  if(riidGUID == IID_IDirectInput2A) puts(" IID_IDirectInput2A"); else
-  if(riidGUID == IID_IDirectInput2W) puts(" IID_IDirectInput2W"); else
-  if(riidGUID == IID_IDirectInput7A) puts(" IID_IDirectInput7A"); else
-  if(riidGUID == IID_IDirectInput7W) puts(" IID_IDirectInput7W");
-#endif
+	// Load system DLL
+	if(LoadSystemDll(L"DINPUT.DLL"))
+		return E_FAIL;
 
-  if(!(hDinputDll = LoadLibrary(TEXT("C:\\WINDOWS\\system32\\dinput.dll"))))
-    return E_FAIL;
+	if(!directInputCreateEx && !(directInputCreateEx = (dinputDirectInputCreateEx) GetProcAddress(hDinputDll, "DirectInputCreateEx")))
+		return E_FAIL;
 
-  if(!(directInputCreateEx = (dinputDirectInputCreateEx) GetProcAddress(hDinputDll, "DirectInputCreateEx")))
-    return E_FAIL;
+	// Create a base interface to work on when not referring to our wrapper
+	if(!lpdi && FAILED(hr = directInputCreateEx(hInst, dwVersion, riidGUID, &lpdi, pUnkOuter)))
+		return hr;
 
-  // Create a base interface to work on when not referring to our wrapper
-  if(FAILED(hr = directInputCreateEx(hInst, dwVersion, riidGUID, &lpdi, pUnkOuter)))
-    return hr;
-
-  if(dwVersion < 0x0200) { // DirectInput
-    xdinput = *ppvOut = new XDinput1(isAnsi, lpdi);
-    return DI_OK;
-  } else
-  if(dwVersion < 0x0700) { // DirectInput2
-    xdinput = *ppvOut = new XDinput2(isAnsi, lpdi);
-    return DI_OK;
-  } else
-  if(dwVersion == 0x0700) { // DirectInput7
-    xdinput = *ppvOut = new XDinput7(isAnsi, lpdi);
-    return DI_OK;
-  }
-
-  return DIERR_OLDDIRECTINPUTVERSION;
+	xdinput = (*ppvOut = new XDinput7(isAnsi, lpdi));
+	return DI_OK;
 }
 
 STDAPI DllCanUnloadNow(void) {
 #pragma comment(linker, "/EXPORT:DllCanUnloadNow@=DllCanUnloadNow,PRIVATE")
 
-  if(xdinput && ((XDinput*) xdinput)->controllerCount > 0)
-    return S_FALSE;
+	if(xdinput && ((XDinput*) xdinput)->controllerCount > 0)
+		return S_FALSE;
 
-  return S_OK;
+	return S_OK;
 }
 
 ///////////////////////////////////////////////////////////////////////
+void StartLogging() {
+	OpenConsole();
+	logOpen("xdinput.log");
+
+	WCHAR currentPath[MAX_PATH];
+	GetModuleFileName(NULL, currentPath, MAX_PATH);
+
+	logLine("EXE Path: %s", currentPath);
+}
+
+void StopLogging() {
+	logClose();
+}
+
 BOOL APIENTRY DllMain(HMODULE hInst, DWORD dwReason, LPVOID lpReserved) {
-  switch(dwReason) {
-    case DLL_PROCESS_ATTACH:
-      hDevStat = new DeviceStatus(hInst);
-      OpenConsole();
-      XInputEnable(TRUE);
-      return TRUE;
+	switch(dwReason) {
+		case DLL_PROCESS_ATTACH:
+			hDevStat = new DeviceStatus(hInst);
+			StartLogging();
+			XInputEnable(TRUE);
+			logLine("Attached to process");
+			return TRUE;
 
-    case DLL_PROCESS_DETACH: {
-      XInputEnable(FALSE);
+		case DLL_PROCESS_DETACH: {
+			XInputEnable(FALSE);
 
-      if(lpdi)
-        ((LPUNKNOWN) lpdi)->Release();
+			if(lpdi)
+				((LPUNKNOWN) lpdi)->Release();
 
-      if(xdinput && (int) *(int*) ((LPUNKNOWN) xdinput) > 0) {
-        ((LPUNKNOWN) xdinput)->Release();
-        delete xdinput;
-      }
+			/*LPUNKNOWN xdiRef = (LPUNKNOWN) xdinput;
+			if(xdiRef) { // && (int) *(int*) ((LPUNKNOWN) xdinput) > 0) {
+				xdiRef->Release();
+				//delete xdinput;
+			}//*/
 
-      if(hDinputDll)
-        FreeLibrary(hDinputDll);
+			if(hDinputDll)
+				FreeLibrary(hDinputDll);
 
-      if(hDevStat > 0)
-        delete hDevStat;
+			if(hDevStat > 0)
+				delete hDevStat;
 
-      return TRUE;
-    }
+			logLine("Detached from process");
+			StopLogging();
+			return TRUE;
+		}
 
-    case DLL_THREAD_ATTACH:
-    case DLL_THREAD_DETACH:
-      return TRUE;
-  }
+		case DLL_THREAD_ATTACH:
+		case DLL_THREAD_DETACH:
+			return TRUE;
+	}
 
-  return FALSE;
+	return FALSE;
 }
