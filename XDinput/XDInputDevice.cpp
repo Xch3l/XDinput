@@ -648,7 +648,7 @@ HRESULT XDinputDevice::GetDeviceState(DWORD cbData, LPVOID lpvData) {
 	// Copy results manually because array pointers screw this up
 	if(dataFormat == DATAFMT_MINIMAL) {
 		LPDIJOYSTATE d = (LPDIJOYSTATE) lpvData;
-		ZeroMemory(&d, sizeof(DIJOYSTATE));
+		ZeroMemory(d, sizeof(DIJOYSTATE));
 
 		d->lX = lx;
 		d->lY = ly;
@@ -666,7 +666,7 @@ HRESULT XDinputDevice::GetDeviceState(DWORD cbData, LPVOID lpvData) {
 
 	if(dataFormat == DATAFMT_EXTENDED) {
 		LPDIJOYSTATE2 d = (LPDIJOYSTATE2) lpvData;
-		ZeroMemory(&d, sizeof(DIJOYSTATE2));
+		ZeroMemory(d, sizeof(DIJOYSTATE2));
 
 		d->lX = lx;
 		d->lY = ly;

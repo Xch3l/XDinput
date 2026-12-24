@@ -5,6 +5,11 @@
 *.opensdf
 *.sdf
 ipch/
+*.vcxproj.user
+
+# Exclude binaries
 Debug/
 Release/
+
+# misc scripts
 scripts/
